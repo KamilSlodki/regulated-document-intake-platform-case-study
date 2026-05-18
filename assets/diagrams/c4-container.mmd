@@ -1,0 +1,150 @@
+%%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#2962FF', 'secondaryColor': '#00C853', 'tertiaryColor': '#FF6D00'}}}%%
+
+flowchart TB
+    subgraph platform["Business Process Automation Platform"]
+        subgraph capture["Capture Tier"]
+            SCAN_MOBILE["Mobile Scan<br/>QR cross-device · sync session"]
+            WEB_UPLOAD["Web Upload<br/>file picker"]
+            CAMERA["Camera Native<br/>+ realtime quality detection"]
+            IMG_QUALITY["Image Quality Service<br/>Laplacian · histogram · edges"]
+        end
+
+        subgraph ocr_tier["OCR Pipeline Tier"]
+            OCR_DISP["OCR Dispatcher<br/>auto-orientation"]
+            OCR_IDENT["OCR Identification<br/>MRZ parsing"]
+            OCR_BANK["OCR Account Cert<br/>account number + bank mapping"]
+            OCR_CREDENTIAL["OCR Credential<br/>dates · category"]
+            OCR_SECTORAL["OCR Domain-Specific Docs<br/>role-specific"]
+            OCR_WATCHDOG["OCR Watchdog<br/>APScheduler · claim atomic<br/>semaphore · retry budget"]
+            DOC_CLASS["Doc Classifier<br/>expected vs detected"]
+        end
+
+        subgraph validation["Cross-Validation Tier"]
+            NAME_MATCH["Name Match<br/>tolerance + accents"]
+            DATE_VALID["Date Validation<br/>vigor + expiration"]
+            OWNERSHIP["Ownership Check<br/>bank vs user"]
+            THRESHOLDS["Configurable Thresholds<br/>admin panel"]
+        end
+
+        subgraph forms_tier["Forms + e-Signature Tier"]
+            FORM_CATALOG[("Form Catalog<br/>applies_to per profile")]
+            FORM_RENDER["Form Renderer<br/>dynamic fields per profile"]
+            SIG_SERVICE["Signature Service<br/>simple · advanced roadmap"]
+        end
+
+        subgraph fsm_tier["FSM Workflow Tier"]
+            FSM_TRANS[("Onboarding Transitions<br/>10 estados centralizados")]
+            FSM_ADMIN["getAdminTransitions"]
+            FSM_USER["getUserTransitions"]
+            STATUS_BADGES["Status Badges UI"]
+        end
+
+        subgraph persistence["PII Persistence Tier"]
+            ENC_STRING["EncryptedString<br/>Fernet transparent"]
+            BLIND_INDEX["Blind Index<br/>SHA256 KEY + value"]
+            PII_MASK["PII Masking<br/>logs · errors · exports"]
+            AUDIT_LOG[("Audit Log<br/>append-only · 17 actions")]
+        end
+
+        subgraph notif["Notifications Tier"]
+            NOTIF_SERVICE["Notification Service<br/>5 tipos U1·U2·A1·A2·A3"]
+            COOLDOWN["Deduplication Cooldown"]
+            SMTP_SENDER["SMTP Sender"]
+        end
+
+        subgraph export_tier["Export + Downstream Tier"]
+            EXPORT_ZIP["Export ZIP<br/>structured dossier"]
+            DRIVE_UPLOAD["Drive Upload<br/>OAuth2 auto-refresh"]
+            PROFILE_FOLDER["Profile to Folder<br/>mapping"]
+        end
+
+        subgraph cross["Cross-cutting Tier"]
+            ERR_NOTIF["Error Notification<br/>HTTP + background"]
+            SEC_HEADERS["Security Headers<br/>CSP · HSTS · X-Frame"]
+            HEALTH["Health Endpoints<br/>health · health-deps"]
+        end
+    end
+
+    subgraph external["External Systems"]
+        EXT_DB[("PostgreSQL")]
+        EXT_SMTP["SMTP"]
+        EXT_DRIVE["Shared Drive"]
+        EXT_OCR["Tesseract"]
+        EXT_MON["Sentry"]
+    end
+
+    SCAN_MOBILE --> WEB_UPLOAD
+    CAMERA --> IMG_QUALITY
+    WEB_UPLOAD --> OCR_DISP
+    CAMERA --> OCR_DISP
+    SCAN_MOBILE --> OCR_DISP
+    OCR_DISP --> DOC_CLASS
+    DOC_CLASS --> OCR_IDENT
+    DOC_CLASS --> OCR_BANK
+    DOC_CLASS --> OCR_CREDENTIAL
+    DOC_CLASS --> OCR_SECTORAL
+    OCR_DISP <--> EXT_OCR
+    OCR_WATCHDOG -.->|rescue stuck| OCR_DISP
+
+    OCR_IDENT --> NAME_MATCH
+    OCR_BANK --> OWNERSHIP
+    OCR_CREDENTIAL --> DATE_VALID
+    NAME_MATCH --> THRESHOLDS
+    DATE_VALID --> THRESHOLDS
+    OWNERSHIP --> THRESHOLDS
+
+    THRESHOLDS --> FSM_TRANS
+    FORM_CATALOG --> FORM_RENDER
+    FORM_RENDER --> SIG_SERVICE
+    SIG_SERVICE --> FSM_TRANS
+    FSM_ADMIN --> FSM_TRANS
+    FSM_USER --> FSM_TRANS
+    FSM_TRANS --> STATUS_BADGES
+
+    FSM_TRANS --> AUDIT_LOG
+    ENC_STRING <--> EXT_DB
+    BLIND_INDEX <--> EXT_DB
+    AUDIT_LOG <--> EXT_DB
+    ENC_STRING -.->|read mask| PII_MASK
+
+    FSM_TRANS --> NOTIF_SERVICE
+    NOTIF_SERVICE --> COOLDOWN
+    COOLDOWN --> SMTP_SENDER
+    SMTP_SENDER <--> EXT_SMTP
+
+    FSM_TRANS -.->|COMPLETED| EXPORT_ZIP
+    EXPORT_ZIP --> PROFILE_FOLDER
+    PROFILE_FOLDER --> DRIVE_UPLOAD
+    DRIVE_UPLOAD <--> EXT_DRIVE
+
+    ERR_NOTIF <--> EXT_MON
+    ERR_NOTIF --> SMTP_SENDER
+
+    classDef capt fill:#FF6D00,stroke:#FF9100,color:white
+    classDef ocr fill:#2962FF,stroke:#1E88E5,color:white
+    classDef val fill:#D32F2F,stroke:#B71C1C,color:white
+    classDef form fill:#7C4DFF,stroke:#651FFF,color:white
+    classDef fsm fill:#00BFA5,stroke:#1DE9B6,color:white
+    classDef pers fill:#388E3C,stroke:#1B5E20,color:white
+    classDef notifc fill:#F57C00,stroke:#E65100,color:white
+    classDef expor fill:#9C27B0,stroke:#6A1B9A,color:white
+    classDef crossc fill:#5D4037,stroke:#3E2723,color:white
+    classDef external fill:#757575,stroke:#9E9E9E,color:white
+
+    class SCAN_MOBILE,WEB_UPLOAD,CAMERA,IMG_QUALITY capt
+    class OCR_DISP,OCR_IDENT,OCR_BANK,OCR_CREDENTIAL,OCR_SECTORAL,OCR_WATCHDOG,DOC_CLASS ocr
+    class NAME_MATCH,DATE_VALID,OWNERSHIP,THRESHOLDS val
+    class FORM_CATALOG,FORM_RENDER,SIG_SERVICE form
+    class FSM_TRANS,FSM_ADMIN,FSM_USER,STATUS_BADGES fsm
+    class ENC_STRING,BLIND_INDEX,PII_MASK,AUDIT_LOG pers
+    class NOTIF_SERVICE,COOLDOWN,SMTP_SENDER notifc
+    class EXPORT_ZIP,DRIVE_UPLOAD,PROFILE_FOLDER expor
+    class ERR_NOTIF,SEC_HEADERS,HEALTH crossc
+    class EXT_DB,EXT_SMTP,EXT_DRIVE,EXT_OCR,EXT_MON external
+
+%% Notes
+%% 9 tiers internos: capture multimodal + OCR pipeline + cross-validation
+%% + forms-signature + FSM workflow + PII persistence + notifications
+%% + export downstream + cross-cutting (errors/security/health).
+%% OCR resilience: claim atomico SQL + watchdog APScheduler + semaphore per-worker.
+%% PII: Fernet encryption transparent + blind index SHA256 sin desencriptar.

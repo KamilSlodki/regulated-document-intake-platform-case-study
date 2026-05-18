@@ -1,0 +1,45 @@
+%%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#2962FF', 'secondaryColor': '#00C853', 'tertiaryColor': '#FF6D00'}}}%%
+
+flowchart TB
+    subgraph actors["Actors"]
+        USER["End User<br/>(uploads documentos via<br/>mobile / web / camera)"]
+        ADMIN["Admin<br/>(valida documentos · gestiona<br/>workflow · exporta a downstream)"]
+        DOWNSTREAM["Sistema downstream<br/>(consume expedientes<br/>completados)"]
+    end
+
+    subgraph platform["Business Process Automation Platform"]
+        SYS["Sistema SaaS B2B<br/>(captura + OCR + validacion<br/>+ firma + notificaciones + export)"]
+    end
+
+    subgraph ext["External Systems"]
+        AUTH["Auth Provider<br/>JWT + bcrypt"]
+        DB["PostgreSQL<br/>Fernet encryption + RLS"]
+        SMTP["SMTP Provider<br/>email notifications"]
+        DRIVE["Shared Drive<br/>OAuth2"]
+        OCR_ENG["OCR Engine<br/>Tesseract + Pillow"]
+        MON["Monitoring<br/>Sentry + UptimeRobot"]
+    end
+
+    USER -->|scan movil QR<br/>upload web<br/>camera nativa| SYS
+    ADMIN -->|panel admin<br/>FSM workflow| SYS
+    SYS -->|autenticacion| AUTH
+    SYS <-->|PII encrypted<br/>blind index queries| DB
+    SYS -->|OCR pipeline<br/>1 service por tipo| OCR_ENG
+    SYS -->|5 tipos notification<br/>masked PII| SMTP
+    SYS -->|expediente ZIP<br/>OAuth2 auto-refresh| DRIVE
+    DRIVE -->|consume| DOWNSTREAM
+    SYS -->|5xx + bg exceptions<br/>structured logs| MON
+
+    classDef actor fill:#7C4DFF,stroke:#651FFF,color:white
+    classDef platform fill:#2962FF,stroke:#1E88E5,color:white
+    classDef external fill:#757575,stroke:#9E9E9E,color:white
+
+    class USER,ADMIN,DOWNSTREAM actor
+    class SYS platform
+    class AUTH,DB,SMTP,DRIVE,OCR_ENG,MON external
+
+%% Notes
+%% Sistema dual-role (end-user + admin) con sistema downstream del cliente
+%% como consumidor final del expediente exportado.
+%% Captura multimodal (movil QR + web + camera) + OCR resiliente +
+%% cross-validation + e-signature + notifications + export OAuth2.
