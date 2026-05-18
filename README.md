@@ -590,7 +590,7 @@ Los retos técnicos resueltos (OCR silent failures bajo concurrency · datetime 
 
 ## Sistema operativo de ingeniería del autor
 
-Este proyecto se desarrolló bajo el sistema operativo de ingeniería propio del autor, replicado cross-proyecto en varios proyectos del ecosistema:
+Este proyecto se desarrolló bajo el sistema operativo de ingeniería propio del autor, replicado cross-proyecto en múltiples proyectos del ecosistema:
 
 - **Automation Engineering Protocol** — stage-gate horizontal de cambio: change-spec → guard layer → release train → rollback playbook.
 - **Prompt Engineering Protocol** — diseño modular con JSON mode + schema validation + temperature determinística (aplicable a LLM pipelines complementarios).
