@@ -42,7 +42,7 @@ Plan rollout  → cómo se materializa
 Plan rollback → cómo se revierte si rompe algo
 ```
 
-**11 ADRs versionadas** en el entregable original. Permanecen bajo NDA. Este case-study cita en el README **5 ADRs representativas** anonimizadas que demuestran criterio técnico (single-point JWT decode · FSM centralizado role-projected · append-only audit log · PII encryption Fernet + blind index · OCR resilience claim+watchdog).
+**13 ADRs versionadas** en el proyecto. Permanecen bajo NDA. Este case-study cita en el README **5 ADRs representativas** anonimizadas que demuestran criterio técnico (single-point JWT decode · FSM centralizado role-projected · append-only audit log · PII encryption Fernet + blind index · OCR resilience claim+watchdog).
 
 Complementariamente, **17 invariantes documentadas** (INV-001..INV-017) validables vía grep cubren auth · FSM · datetime · PII · pool BD · per-profile rules · audit · sectorial dynamic rules · EXIF · MIME detection.
 

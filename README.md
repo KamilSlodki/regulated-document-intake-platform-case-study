@@ -1,6 +1,6 @@
 # Business Process Automation Platform with Document Capture — Case Study
 
-**Engineered by [Kamil Slodki](https://www.linkedin.com/in/kamilslodki/)** · Valencia, España · Remote-first
+**Engineered by [Kamil Slodki](https://www.linkedin.com/in/kamil-adrian-slodki/)** · Valencia, España · Remote-first
 
 **Plataforma SaaS B2B de automatización de procesos empresariales con captura documental inteligente y workflow visual end-to-end: ingesta multi-canal de documentos (escaneo móvil cross-device vía QR · upload web · cámara nativa con quality detection en tiempo real para blur · brillo · alineación · cobertura) → OCR resiliente con extracción estructurada por tipo de documento (identificación · bancario · permisos · certificados sectoriales · documentación específica por rol) + claim atómico SQL + watchdog APScheduler que rescata jobs stuck + semáforo per-worker para concurrencia controlada → validación cruzada automática entre documentos (nombres coinciden entre identificación + permiso + bancario · fechas en vigor · titularidad bancaria contra usuario registrado · umbrales configurables) → formularios digitales con firma electrónica + verificación de campos obligatorios + reglas per-profile (campos visibles, ocultos, requeridos según rol) → notificaciones automatizadas por email (recordatorios de inactividad + rechazos con motivo + alertas a equipo administrador, con masking de PII en todos los logs) → exportación de expediente completo a downstream (ZIP estructurado + upload paralelo a shared drive del cliente con OAuth2 auto-refresh) → panel admin con dashboard de estado, badges visuales, FSM workflow centralizada con separación de transiciones admin/user y audit log append-only. Stack: FastAPI + React 19 + Vite + Tailwind v4 + TypeScript + PostgreSQL + Tesseract OCR + Fernet encryption + blind index SHA256 + APScheduler + JWT + bcrypt + SMTP + Google Drive OAuth2. 17 invariantes documentadas + Threat Model STRIDE + Disaster Recovery RTO 4-8h + audit interno con score 9.6/10 + harness E2E OCR con perfiles paralelos en docker compose.**
 
@@ -12,7 +12,7 @@
 [![Stack](https://img.shields.io/badge/stack-FastAPI%20%7C%20React%2019%20%7C%20PostgreSQL%20%7C%20Tesseract%20%7C%20Fernet-informational.svg)](#stack-técnico)
 [![Compliance](https://img.shields.io/badge/compliance-PII%20encryption%20%C2%B7%20RGPD%20%C2%B7%20STRIDE%20%C2%B7%20audit%20log-orange.svg)](#compliance-y-seguridad)
 
-<sub>Última actualización: 2026-05-18</sub>
+<sub>Última actualización: 2026-12-23</sub>
 
 <table>
 <tr>
@@ -35,7 +35,7 @@ Este repositorio describe una **plataforma SaaS B2B de automatización de proces
 
 **Identidad del cliente, sector específico, ubicaciones geográficas, nombres comerciales del programa, nombres de empresas asociadas downstream, terminología regulatoria sectorial específica, identificadores de shared drive y volúmenes absolutos del negocio del cliente no se mencionan** por consideraciones contractuales. La narrativa técnica aplica al patrón general "business process automation con captura documental + cross-validation + e-signature + notifications" — extrapolable a múltiples verticales con procesos administrativos regulados por rol (HR onboarding multi-perfil · KYC compliance financiero · vendor due diligence procurement · contract intake legal · healthcare patient intake · insurance claim processing · real estate due diligence · education enrollment · supplier onboarding multi-sectorial · servicios profesionales regulados con documentación obligatoria por rol).
 
-**Estado**: plataforma **en producción** con workflow visual activo. múltiples perfiles configurables de usuario en operación. Process time medido reducido sustancialmente respecto al proceso manual (objetivo declarado en alcance). 11 ADRs versionadas. arc42 completo. 6 auditorías internas con score 9.6/10. Disaster Recovery probado en drills reales. Harness E2E OCR ejecutable en docker compose local con múltiples perfiles paralelos en ~30s.
+**Estado**: plataforma **en producción** con workflow visual activo. múltiples perfiles configurables de usuario en operación. Process time medido reducido sustancialmente respecto al proceso manual (objetivo declarado en alcance). Firma automática de documentos contractuales en producción. 13 ADRs versionadas. 1 200+ tests de backend. arc42 completo. 6 auditorías internas con score 9.6/10. Disaster Recovery probado en drills reales. Harness E2E OCR ejecutable en docker compose local con múltiples perfiles paralelos en ~30s.
 
 ---
 
@@ -483,6 +483,13 @@ sequenceDiagram
 - **Fix**: storage service salva filename con extensión durante upload. Preview logic verifica extensión primero (`.pdf` → iframe; otra → `<img>`) antes de fallback a stored MIME type. Detected extension persiste en `Document.stored_filename` para futuras referencias. Backward-compat: legacy uploads sin extensión defaultean a image tag con error boundary. INV-016 formalizada.
 - **Lección**: **no confiar en MIME types** desde untrusted sources (HTTP uploads móviles). Extension es stored metadata más difícil de spoofear que header. Render preview basado en extensión como signal primario, MIME type como fallback. Log mismatch como warning para ops visibility · no romper UX.
 
+### 7. Firma automática en PDFs de maquetación variable: anclar al texto, no a la página
+
+- **Síntoma**: al estampar la firma del usuario sobre documentos contractuales subidos por administración, algunos documentos quedaron firmados en páginas equivocadas y otros, de una sola página, sin firma visible. Además, la línea de fecha de la firma pisaba el pie de página en las plantillas largas.
+- **Causa raíz**: la posición de la firma se derivaba de supuestos sobre la plantilla (número de páginas y coordenadas fijas). Cada plantilla nueva, o un formulario estándar de un tercero con otra maquetación, rompía el supuesto sin producir error.
+- **Fix**: la firma se ancla a la etiqueta de firma localizada en el texto extraído del propio PDF (posición horizontal de la etiqueta y altura del pie por página), con aviso al administrador cuando una firma no llega a estamparse. Antes de desplegar, ensayo en memoria sobre los documentos pendientes reales y revisión visual de los recortes; el plan de despliegue pasó una revisión adversarial que encontró un defecto bloqueante en el origen del build, corregido antes de salir.
+- **Lección**: en documentos que no controlas, la geometría se lee del documento, no se presupone. Y una firma que no se estampa debe ser un evento visible para alguien, no un PDF que parece correcto.
+
 ---
 
 ## Decisiones arquitectónicas seleccionadas
@@ -522,11 +529,12 @@ sequenceDiagram
 ## Estado y madurez técnica
 
 - **En producción** con workflow visual activo · múltiples perfiles configurables operativos.
-- **11 ADRs versionadas** con plantilla fija (contexto · decisión · alternativas · consecuencias · plan rollout · plan rollback).
+- **Firma automática de documentos contractuales en producción**: la firma del usuario se coloca sola en el hueco correspondiente de plantillas de distinta longitud, anclada al texto del PDF.
+- **13 ADRs versionadas** con plantilla fija (contexto · decisión · alternativas · consecuencias · plan rollout · plan rollback).
 - **17 invariantes documentadas** (INV-001..INV-017) validables vía grep · cubren auth · FSM · datetime · PII · pool · per-profile rules · audit · sectorial dynamic rules · EXIF · MIME detection.
 - **arc42 completo** documentado en `docs/architecture/arc42.md` (11 secciones) + C4 diagrams Mermaid (Context · Container · Component) en `docs/architecture/c4/`.
 - **6 auditorías profundas internas** con score final **9.6/10** documentadas en `docs/AUDIT.md` (cobertura: security · performance · operability · DR · GDPR · architecture).
-- **Suite de tests** con cobertura completa de paths críticos (FSM transitions · auth · subjects CRUD · documents · notifications · validation · admin · health) + harness E2E OCR que prueba múltiples perfiles paralelos contra instancia local del stack en docker compose en ~30s.
+- **Suite de 1 200+ tests de backend** (conteo estático) sobre los paths críticos (FSM transitions · auth · subjects CRUD · documents · notifications · validation · admin · health) + harness E2E OCR que prueba múltiples perfiles paralelos contra instancia local del stack en docker compose en ~30s.
 - **6 runbooks operativos** entregados al cliente (DEPLOY · monitoring · disaster-recovery · GDPR compliance · backup procedure · incident response).
 - **Threat Model STRIDE** en `docs/security/threat-model.md` · 6 dimensiones cubiertas (Spoofing · Tampering · Repudiation · Information Disclosure · Denial of Service · Elevation of Privilege).
 - **Pre-commit hooks** que enforce datetime tz-aware · PII masking · `dangerouslySetInnerHTML` prohibido · size limits (500 líneas/archivo · 50 líneas/función · 200 líneas/component React).
@@ -611,7 +619,7 @@ Protocolo de documentación detallado (arc42 + C4 + ADR + runbooks + postmortems
 **Kamil Slodki** — Valencia, España
 
 - Email: `solutions.satdata@gmail.com`
-- LinkedIn: [Kamil Slodki](https://www.linkedin.com/in/kamilslodki/)
+- LinkedIn: [Kamil Slodki](https://www.linkedin.com/in/kamil-adrian-slodki/)
 - Portfolio: [satdata-portfolio](https://github.com/KamilSlodki/satdata-portfolio)
 
 Disponible para **founding / staff AI roles** (remote · full-time + equity) y **B2B consulting / fractional CTO engagements** (retainer · day-rate · proyectos cerrados). Para consultas técnicas concretas, briefings de proyecto o detalles de compensación, escribir directamente al email comercial.
